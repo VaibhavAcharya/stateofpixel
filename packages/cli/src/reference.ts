@@ -146,6 +146,12 @@ export const COMMANDS: CommandSpec[] = [
         description: "pixels per CSS pixel, like 2 for retina",
         default: 1,
       },
+      {
+        flags: "--reuse-contexts",
+        description:
+          "reuse cleaned browser contexts between stories, about 40% less CPU, but stories that race a font or image load can render differently",
+        default: false,
+      },
       ...buildOptions("capture and print the plan, upload nothing"),
     ],
   },
