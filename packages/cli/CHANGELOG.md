@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.15.0](https://github.com/VaibhavAcharya/stateofpixel/compare/v1.14.0...v1.15.0) (2026-12-10)
+
+
+### Features
+
+* **cli:** add --reuse-contexts to capture stories in reused browser contexts ([#120](https://github.com/VaibhavAcharya/stateofpixel/issues/120)) ([91d404a](https://github.com/VaibhavAcharya/stateofpixel/commit/91d404a2d339f4b9d4ce035284c8c8d4aea89174))
+
+
+### Bug Fixes
+
+* **cli:** share one settle budget across storybook resource waits ([#119](https://github.com/VaibhavAcharya/stateofpixel/issues/119)) ([6317001](https://github.com/VaibhavAcharya/stateofpixel/commit/6317001b3b4672e6ac94c9400922614ae419784b))
+
 ## [1.14.0](https://github.com/VaibhavAcharya/stateofpixel/compare/v1.13.0...v1.14.0) (2026-11-11)
 
 
