@@ -149,7 +149,7 @@ export const COMMANDS: CommandSpec[] = [
       {
         flags: "--reuse-contexts",
         description:
-          "reuse cleaned browser contexts between stories, about 40% less CPU, but stories that race a font or image load can render differently",
+          "reuse cleaned browser contexts between stories, less CPU but more memory, and stories that race a font or image load can render differently",
         default: false,
       },
       ...buildOptions("capture and print the plan, upload nothing"),
