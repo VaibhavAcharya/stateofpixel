@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   filterStories,
   freezeSvg,
@@ -12,6 +12,7 @@ import {
   storybookCommand,
   storySnapshotName,
   storyUrl,
+  waitForResources,
 } from "./storybook";
 
 const stories: Story[] = [
@@ -201,4 +202,39 @@ it("freezes SVG animations in the SVGs it serves", () => {
   expect(frozen).not.toContain("<set");
   expect(frozen).toContain("<circle");
   expect(frozen).toMatch(/<svg viewBox="0 0 8 8"><style>[^<]*animation:none/);
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+it("gives all resource waits one shared budget", async () => {
+  // Every wait burns its whole timeout, like a request that never finishes.
+  const timeouts: number[] = [];
+  const page = {
+    waitForLoadState: async (
+      _state: string,
+      options?: { timeout?: number },
+    ) => {
+      timeouts.push(options?.timeout ?? 0);
+      vi.advanceTimersByTime(options?.timeout ?? 0);
+      throw new Error("timeout");
+    },
+    evaluate: async (script: string) => {
+      const ms = Number(script.match(/(?:, |Timeout\()(\d+)\)/)?.[1]);
+      timeouts.push(ms);
+      vi.advanceTimersByTime(ms);
+    },
+  };
+  const start = Date.now();
+  await waitForResources(page as never, 10_000);
+  // Each wait after the budget is spent still gets the 1 ms floor.
+  expect(Date.now() - start).toBeLessThanOrEqual(10_002);
+  expect(timeouts).toHaveLength(3);
+  expect(timeouts[0]).toBe(10_000);
+  expect(Math.min(...timeouts)).toBeGreaterThanOrEqual(1);
 });

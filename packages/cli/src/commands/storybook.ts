@@ -694,16 +694,28 @@ async function waitForRender(page: Page): Promise<void> {
     .catch(() => undefined);
 }
 
-async function waitForResources(page: Page): Promise<void> {
+/**
+ * Waits for the page's network and images to settle. The network-idle wait,
+ * the in-page request tracker and the image decode share one `budgetMs`
+ * deadline, so a story with a request that never finishes costs one timeout
+ * instead of one per wait.
+ */
+export async function waitForResources(
+  page: Pick<Page, "waitForLoadState" | "evaluate">,
+  budgetMs = SETTLE_TIMEOUT_MS,
+): Promise<void> {
+  const deadline = Date.now() + budgetMs;
+  // Playwright treats a timeout of 0 as "no timeout", so never go below 1 ms.
+  const remaining = () => Math.max(1, deadline - Date.now());
   await page
-    .waitForLoadState("networkidle", { timeout: SETTLE_TIMEOUT_MS })
+    .waitForLoadState("networkidle", { timeout: remaining() })
     .catch(() => undefined);
   await page.evaluate(
-    `globalThis.__stateofpixelRequestsSettled?.(${QUIET_REQUESTS_MS}, ${SETTLE_TIMEOUT_MS})`,
+    `globalThis.__stateofpixelRequestsSettled?.(${QUIET_REQUESTS_MS}, ${remaining()})`,
   );
   await page.evaluate(`Promise.race([
     Promise.all(Array.from(document.images, (image) => image.decode().catch(() => undefined))),
-    globalThis.__stateofpixelTimeout(${SETTLE_TIMEOUT_MS}),
+    globalThis.__stateofpixelTimeout(${remaining()}),
   ])`);
 }
 
