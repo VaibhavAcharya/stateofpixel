@@ -29,7 +29,7 @@
     "react-dom": "^19.3.0",
     "tailwindcss": "^4.3.3",
     "uiofcraft": "1.0.0",
-    "zod": "^4.6.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@fontsource/dm-sans": "5.3.0",
