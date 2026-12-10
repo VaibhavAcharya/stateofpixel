@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   filterStories,
+  freezeSvg,
   isCapturedByChromatic,
   parseDeviceScaleFactor,
   parseGlobals,
@@ -191,6 +192,16 @@ it("refuses --shard auto, which cannot split stories", async () => {
       delay: 0,
     } as Parameters<typeof storybookCommand>[1]),
   ).rejects.toThrow(/--shard i\/n/);
+});
+
+it("freezes SVG animations in the SVGs it serves", () => {
+  const frozen = freezeSvg(
+    '<svg viewBox="0 0 8 8"><circle r="2"><animate attributeName="r" dur="1s"/></circle><set to="1"></set></svg>',
+  );
+  expect(frozen).not.toContain("<animate");
+  expect(frozen).not.toContain("<set");
+  expect(frozen).toContain("<circle");
+  expect(frozen).toMatch(/<svg viewBox="0 0 8 8"><style>[^<]*animation:none/);
 });
 
 beforeEach(() => {

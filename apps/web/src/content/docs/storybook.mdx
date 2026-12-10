@@ -58,6 +58,16 @@ With `--device-scale-factor 2`, a screenshot has twice the width and height in p
 
 Stories that load data or fonts late are the usual cause of noisy diffs. [Stable screenshots](/docs/stable-screenshots) has the fixes.
 
+## Capture faster
+
+Each story opens in its own browser context, so no story can see another's cookies or storage. A large Storybook spends much of its CPU loading and compiling the same JavaScript again for every story. `--reuse-contexts` keeps a few contexts open and reuses them, after it clears each one's cookies, local and session storage, IndexedDB, service workers and Cache Storage. Only the HTTP cache stays, so the Storybook bundle loads once per context instead of once per story.
+
+```sh terminal
+npx stateofpixel storybook storybook-static --reuse-contexts
+```
+
+On a 168-story Storybook at two widths, it took 39% less CPU. A story that races a font or image load can render differently once that file is cached, so expect a few changed snapshots the first time you turn it on.
+
 ## Capture with Storybook globals
 
 `--globals` sets [Storybook globals](https://storybook.js.org/docs/essentials/toolbars-and-globals) for every story, in the same `key:value;key:value` form as the `globals` URL parameter. To capture each value of a global, run once per value with its own `--build-name`, so each one gets its own baselines:

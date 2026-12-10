@@ -170,6 +170,7 @@ export type StorybookCommandOptions = UploadCommandOptions & {
   waitForSelector: string;
   delay: number;
   deviceScaleFactor: number;
+  reuseContexts: boolean;
 };
 
 export type ChromaticParameters = {
@@ -229,36 +230,41 @@ export async function storybookCommand(
   const indexedStories = await readStories(staticDir);
   const outDir = await mkdtemp(path.join(tmpdir(), "stateofpixel-storybook-"));
   try {
-    const failed = await withStorybook(staticDir, async (storybook) => {
-      const stories = shardStories(
-        filterStories(
-          options.chromatic
-            ? (await readChromaticParameters(storybook, indexedStories)).filter(
-                isCapturedByChromatic,
-              )
-            : indexedStories,
-          options.include,
-          options.exclude,
-          options.tag,
-        ),
-        shard,
-      );
-      if (stories.length === 0) {
-        throw new Error(`No stories found in ${staticDir}/index.json.`);
-      }
-      const captures = planCaptures(stories, options);
-      const notRendered = await captureStories(
-        storybook,
-        outDir,
-        captures,
-        options.waitForSelector,
-        options.deviceScaleFactor,
-      );
-      console.log(
-        `stateofpixel  captured ${captures.length - notRendered.length} screenshots from ${stories.length} stories`,
-      );
-      return notRendered;
-    });
+    const failed = await withStorybook(
+      staticDir,
+      async (storybook) => {
+        const stories = shardStories(
+          filterStories(
+            options.chromatic
+              ? (
+                  await readChromaticParameters(storybook, indexedStories)
+                ).filter(isCapturedByChromatic)
+              : indexedStories,
+            options.include,
+            options.exclude,
+            options.tag,
+          ),
+          shard,
+        );
+        if (stories.length === 0) {
+          throw new Error(`No stories found in ${staticDir}/index.json.`);
+        }
+        const captures = planCaptures(stories, options);
+        const notRendered = await captureStories(
+          storybook,
+          outDir,
+          captures,
+          options.waitForSelector,
+          options.deviceScaleFactor,
+          options.reuseContexts,
+        );
+        console.log(
+          `stateofpixel  captured ${captures.length - notRendered.length} screenshots from ${stories.length} stories`,
+        );
+        return notRendered;
+      },
+      options.reuseContexts,
+    );
     if (failed.length > 0) {
       throw new Error(`Stories that did not render:\n  ${failed.join("\n  ")}`);
     }
@@ -438,13 +444,14 @@ function mergeGlobals(
 async function withStorybook<T>(
   staticDir: string,
   run: (storybook: Storybook) => Promise<T>,
+  freezeSvgsOnServer: boolean,
 ): Promise<T> {
   const { chromium } = await import("playwright").catch(() => {
     throw new Error(
       "stateofpixel storybook needs Playwright. Run npm install -D playwright, then npx playwright install chromium.",
     );
   });
-  const server = await serveStatic(staticDir);
+  const server = await serveStatic(staticDir, freezeSvgsOnServer);
   const browser = await chromium.launch({
     args: ["--disable-lcd-text", "--disable-partial-raster"],
   });
@@ -536,67 +543,125 @@ async function captureStories(
   captures: Capture[],
   waitForSelector: string,
   deviceScaleFactor: number,
+  reuseContexts: boolean,
 ): Promise<string[]> {
   const failed: string[] = [];
-  await mapConcurrent(
-    captures,
-    CAPTURE_CONCURRENCY,
-    async ({ story, name, width, globals, delay }) => {
-      const file = path.join(outDir, `${name}.png`);
-      let context: BrowserContext | undefined;
-      try {
-        context = await storybook.browser.newContext({
-          viewport: { width, height: VIEWPORT_HEIGHT },
-          deviceScaleFactor,
-          reducedMotion: "reduce",
-        });
-        await context.route(
-          (url) => url.pathname.endsWith(".svg"),
-          freezeSvgAnimations,
-        );
-        await context.addInitScript(PAGE_HELPERS);
-        const page = await context.newPage();
-        await page.goto(storyUrl(storybook.baseUrl, story, globals), {
-          timeout: STORY_TIMEOUT_MS,
-        });
-        await page.waitForSelector(waitForSelector, {
-          timeout: STORY_TIMEOUT_MS,
-        });
-        await waitForRender(page);
-        await page.evaluate("document.fonts.ready");
-        await waitForResources(page);
-        await page.evaluate(FREEZE_MEDIA);
-        if (delay > 0) {
-          await page.waitForTimeout(delay);
-        }
-        const { screenshot, stable } = await stableScreenshot(page);
-        if (!stable) {
-          console.warn(
-            `stateofpixel  ${name} kept changing, uploading its last screenshot`,
+  const idleContexts = new Map<number, BrowserContext[]>();
+  const openContext = async (width: number): Promise<BrowserContext> => {
+    const context = await storybook.browser.newContext({
+      viewport: { width, height: VIEWPORT_HEIGHT },
+      deviceScaleFactor,
+      reducedMotion: "reduce",
+    });
+    if (!reuseContexts) {
+      await context.route(
+        (url) => url.pathname.endsWith(".svg"),
+        freezeSvgAnimations,
+      );
+    }
+    await context.addInitScript(PAGE_HELPERS);
+    return context;
+  };
+  try {
+    await mapConcurrent(
+      captures,
+      CAPTURE_CONCURRENCY,
+      async ({ story, name, width, globals, delay }) => {
+        const file = path.join(outDir, `${name}.png`);
+        let context: BrowserContext | undefined;
+        let reusable = false;
+        try {
+          context =
+            idleContexts.get(width)?.pop() ?? (await openContext(width));
+          const page = await context.newPage();
+          await page.goto(storyUrl(storybook.baseUrl, story, globals), {
+            timeout: STORY_TIMEOUT_MS,
+          });
+          await page.waitForSelector(waitForSelector, {
+            timeout: STORY_TIMEOUT_MS,
+          });
+          await waitForRender(page);
+          await page.evaluate("document.fonts.ready");
+          await waitForResources(page);
+          await page.evaluate(FREEZE_MEDIA);
+          if (delay > 0) {
+            await page.waitForTimeout(delay);
+          }
+          const { screenshot, stable } = await stableScreenshot(page);
+          if (!stable) {
+            console.warn(
+              `stateofpixel  ${name} kept changing, uploading its last screenshot`,
+            );
+          }
+          await mkdir(path.dirname(file), { recursive: true });
+          await writeFile(file, screenshot);
+          await writeFile(
+            metadataFile(file),
+            JSON.stringify({
+              browser: "chromium",
+              viewport: width,
+              storyId: story.id,
+              importPath: story.importPath,
+            }),
           );
+          reusable = reuseContexts && (await resetContext(context, page));
+        } catch (error) {
+          const reason = (
+            error instanceof Error ? error.message : String(error)
+          ).split("\n")[0];
+          failed.push(`${name}: ${reason}`);
+        } finally {
+          if (context !== undefined && reusable) {
+            idleContexts.set(width, [
+              ...(idleContexts.get(width) ?? []),
+              context,
+            ]);
+          } else {
+            await context?.close().catch(() => undefined);
+          }
         }
-        await mkdir(path.dirname(file), { recursive: true });
-        await writeFile(file, screenshot);
-        await writeFile(
-          metadataFile(file),
-          JSON.stringify({
-            browser: "chromium",
-            viewport: width,
-            storyId: story.id,
-            importPath: story.importPath,
-          }),
-        );
-      } catch (error) {
-        const reason = (
-          error instanceof Error ? error.message : String(error)
-        ).split("\n")[0];
-        failed.push(`${name}: ${reason}`);
-      } finally {
-        await context?.close();
-      }
-    },
-  );
+      },
+    );
+  } finally {
+    await Promise.all(
+      [...idleContexts.values()]
+        .flat()
+        .map((context) => context.close().catch(() => undefined)),
+    );
+  }
   return failed;
+}
+
+/**
+ * Leaves a context as a story found it: no cookies, local or session storage,
+ * IndexedDB, service workers or Cache Storage. The HTTP cache stays, so the
+ * next story skips fetching and compiling what Storybook shares between
+ * stories. Returns false when the reset did not complete, so the caller closes
+ * the context instead of reusing it.
+ */
+async function resetContext(
+  context: BrowserContext,
+  page: Page,
+): Promise<boolean> {
+  try {
+    const session = await context.newCDPSession(page);
+    await session.send("Storage.clearDataForOrigin", {
+      origin: new URL(page.url()).origin,
+      storageTypes: "all",
+    });
+    await session.detach();
+    await context.clearCookies();
+    await page.close();
+    return context.pages().length === 0;
+  } catch {
+    return false;
+  }
+}
+
+export function freezeSvg(svg: string): string {
+  return svg
+    .replace(SVG_ANIMATION_ELEMENTS, "")
+    .replace(/<svg\b[^>]*>/, (tag) => `${tag}${FREEZE_SVG_STYLE}`);
 }
 
 async function freezeSvgAnimations(route: Route): Promise<void> {
@@ -605,9 +670,7 @@ async function freezeSvgAnimations(route: Route): Promise<void> {
   await route.fulfill({
     status: response.status(),
     contentType: "image/svg+xml",
-    body: body
-      .replace(SVG_ANIMATION_ELEMENTS, "")
-      .replace(/<svg\b[^>]*>/, (tag) => `${tag}${FREEZE_SVG_STYLE}`),
+    body: freezeSvg(body),
   });
 }
 
@@ -679,7 +742,7 @@ function takeScreenshot(page: Page): Promise<Buffer> {
   });
 }
 
-async function serveStatic(root: string): Promise<Server> {
+async function serveStatic(root: string, freezeSvgs: boolean): Promise<Server> {
   const base = path.resolve(root);
   const server = createServer((request, response) => {
     const pathname = decodeURIComponent(
@@ -699,12 +762,20 @@ async function serveStatic(root: string): Promise<Server> {
           response.writeHead(404).end();
           return;
         }
-        response.writeHead(200, {
+        const extension = path.extname(file).toLowerCase();
+        const headers = {
           "Content-Type":
-            CONTENT_TYPES[path.extname(file).toLowerCase()] ??
-            "application/octet-stream",
+            CONTENT_TYPES[extension] ?? "application/octet-stream",
           "Cache-Control": "max-age=3600",
-        });
+        };
+        if (freezeSvgs && extension === ".svg") {
+          readFile(file, "utf8").then(
+            (svg) => response.writeHead(200, headers).end(freezeSvg(svg)),
+            () => response.writeHead(404).end(),
+          );
+          return;
+        }
+        response.writeHead(200, headers);
         createReadStream(file).pipe(response);
       },
       () => response.writeHead(404).end(),
