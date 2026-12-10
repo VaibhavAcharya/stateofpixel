@@ -66,7 +66,7 @@ Each story opens in its own browser context, so no story can see another's cooki
 npx stateofpixel storybook storybook-static --reuse-contexts
 ```
 
-On a 168-story Storybook at two widths, it took 39% less CPU and its memory stayed flat. A story that races a font or image load can render differently once that file is cached, so expect a few changed snapshots the first time you turn it on.
+On a 168-story Storybook at two widths, it took about 15% less CPU and its memory stayed flat. A story that races a font or image load can render differently once that file is cached, so expect a few changed snapshots the first time you turn it on.
 
 Reused browser processes keep what each story left in memory. On a Storybook of several thousand heavy stories, the flag made Chromium grow to 8 GB in under two minutes and crash on a CI machine with 8 GB. Try it on a full run and watch the job's memory before you rely on it, and leave it off if the memory keeps growing.
 
