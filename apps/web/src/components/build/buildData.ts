@@ -4,9 +4,10 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { createContext, useCallback, useContext } from "react";
 import {
   api,
+  POLL_MS,
   useMutation,
   usePaginatedQuery,
-  useQuery,
+  usePolledQuery,
 } from "../../lib/backend";
 import type { DiffStatus, ReviewState } from "../ui";
 import type { Build, Snapshot, SnapshotRow } from "./types";
@@ -68,13 +69,31 @@ export const NEXT_STATE: Record<ReviewAction, Exclude<ReviewState, "none">> = {
   undo: "pending",
 };
 
+const SETTLED_POLL_MS = 60_000;
+
+export function buildPollMs(build: Build | null | undefined): number {
+  const settled =
+    build != null &&
+    (build.superseded ||
+      build.status === "expired" ||
+      build.status === "error" ||
+      (build.status === "finalized" && build.conclusion !== "changes"));
+  return settled ? SETTLED_POLL_MS : POLL_MS;
+}
+
+export const BuildPollContext = createContext(POLL_MS);
+
 function useSnapshotGroups(
   buildId: Id<"builds">,
   counts: Build["counts"],
   unchangedOpen: boolean,
   { search, browser }: SnapshotFilter,
 ): Record<DiffStatus, SnapshotList> {
-  const options = { initialNumItems: 200, keepPrevious: true };
+  const options = {
+    initialNumItems: 200,
+    keepPrevious: true,
+    interval: useContext(BuildPollContext),
+  };
   const args = (diffStatus: DiffStatus, enabled: boolean) =>
     enabled ? { buildId, diffStatus, search, browser } : ("skip" as const);
   return {
@@ -107,7 +126,7 @@ function useSnapshotGroups(
 }
 
 function useSnapshot(args: SnapshotArgs) {
-  return useQuery(api.snapshots.get, args);
+  return usePolledQuery(api.snapshots.get, useContext(BuildPollContext), args);
 }
 
 function useApplyReview() {

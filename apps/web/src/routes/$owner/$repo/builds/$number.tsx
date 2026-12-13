@@ -13,10 +13,14 @@ import {
   PrefetchSnapshot,
   ShortcutsContext,
 } from "../../../../components/build/BuildPage";
+import {
+  BuildPollContext,
+  buildPollMs,
+} from "../../../../components/build/buildData";
 import { RequireAuth } from "../../../../components/RequireAuth";
 import { ShortcutsDialog } from "../../../../components/ShortcutsDialog";
 import { Skeleton } from "../../../../components/ui";
-import { api, useQuery } from "../../../../lib/backend";
+import { api, usePolledQuery, useQuery } from "../../../../lib/backend";
 import { isLab } from "../../../../lib/lab";
 import { prefetchBuild } from "../../../../lib/prefetch";
 import { useProjectAccess } from "../../../../lib/useProjectAccess";
@@ -97,8 +101,9 @@ function BuildAccess({
   const { snapshotId } = useParams({ strict: false });
   const result = useProjectAccess(owner, repo);
   const valid = Number.isInteger(number);
-  const build = useQuery(
+  const build = usePolledQuery(
     api.builds.get,
+    buildPollMs,
     valid ? { owner, name: repo, number } : "skip",
   );
   const deleted = useQuery(
@@ -140,12 +145,14 @@ function BuildAccess({
     );
   }
   return (
-    <BuildPage
-      build={build}
-      canWrite={result.access.canWrite}
-      owner={owner}
-      repo={repo}
-    />
+    <BuildPollContext.Provider value={buildPollMs(build)}>
+      <BuildPage
+        build={build}
+        canWrite={result.access.canWrite}
+        owner={owner}
+        repo={repo}
+      />
+    </BuildPollContext.Provider>
   );
 }
 
