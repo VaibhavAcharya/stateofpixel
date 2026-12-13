@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   isNotNull,
   isNull,
   type SQL,
@@ -35,38 +36,53 @@ import {
 
 const MAX_REVIEWERS = 4;
 
-export async function buildReviewers(ctx: QueryCtx, buildId: string) {
-  return ctx.db
-    .selectDistinct({ login: connections.login, image: users.image })
-    .from(reviews)
-    .innerJoin(users, eq(users._id, reviews.userId))
-    .innerJoin(
-      connections,
-      and(
-        eq(connections.userId, users._id),
-        eq(connections.provider, "github"),
-      ),
-    )
-    .where(
-      and(
-        eq(reviews.buildId, buildId),
-        eq(reviews.source, "user"),
-        isNotNull(reviews.userId),
-      ),
-    )
-    .orderBy(asc(connections.login))
-    .limit(MAX_REVIEWERS);
+export async function buildReviewers(ctx: QueryCtx, buildIds: string[]) {
+  const rows =
+    buildIds.length === 0
+      ? []
+      : await ctx.db
+          .selectDistinct({
+            buildId: reviews.buildId,
+            login: connections.login,
+            image: users.image,
+          })
+          .from(reviews)
+          .innerJoin(users, eq(users._id, reviews.userId))
+          .innerJoin(
+            connections,
+            and(
+              eq(connections.userId, users._id),
+              eq(connections.provider, "github"),
+            ),
+          )
+          .where(
+            and(
+              inArray(reviews.buildId, buildIds),
+              eq(reviews.source, "user"),
+              isNotNull(reviews.userId),
+            ),
+          )
+          .orderBy(asc(reviews.buildId), asc(connections.login));
+  const reviewers = new Map(
+    buildIds.map((buildId) => [
+      buildId,
+      [] as Omit<(typeof rows)[number], "buildId">[],
+    ]),
+  );
+  for (const { buildId, ...reviewer } of rows) {
+    const list = reviewers.get(buildId);
+    if (list !== undefined && list.length < MAX_REVIEWERS) {
+      list.push(reviewer);
+    }
+  }
+  return reviewers;
 }
 
-async function toProjectRow(ctx: QueryCtx, project: Doc<"projects">) {
-  const build = first(
-    await ctx.db
-      .select()
-      .from(builds)
-      .where(eq(builds.projectId, project._id))
-      .orderBy(desc(builds.number), desc(builds._creationTime))
-      .limit(1),
-  );
+function toProjectRow(
+  project: Doc<"projects">,
+  build: Doc<"builds"> | null,
+  reviewers: Awaited<ReturnType<typeof buildReviewers>>,
+) {
   return {
     owner: project.owner,
     name: project.name,
@@ -82,7 +98,7 @@ async function toProjectRow(ctx: QueryCtx, project: Doc<"projects">) {
             counts: build.counts,
             storageBlocked: build.storageBlocked,
             createdAt: build._creationTime,
-            reviewers: await buildReviewers(ctx, build._id),
+            reviewers: reviewers.get(build._id) ?? [],
           },
   };
 }
@@ -298,19 +314,32 @@ export const projects = query({
         direction(projectsTable._creationTime),
       ];
     }
+    const latest = ctx.db
+      .select()
+      .from(builds)
+      .where(eq(builds.projectId, projectsTable._id))
+      .orderBy(desc(builds.number))
+      .limit(1)
+      .as("latest");
     const page = await paginate(args.paginationOpts, (limit, offset) =>
       ctx.db
         .select()
         .from(projectsTable)
+        .leftJoinLateral(latest, sql`true`)
         .where(and(...conditions))
         .orderBy(...orderBy, asc(projectsTable._id))
         .limit(limit)
         .offset(offset),
     );
-    const rows = [];
-    for (const project of page.page) {
-      rows.push(await toProjectRow(ctx, project));
-    }
-    return { ...page, page: rows };
+    const reviewers = await buildReviewers(
+      ctx,
+      page.page.flatMap(({ latest }) => (latest === null ? [] : [latest._id])),
+    );
+    return {
+      ...page,
+      page: page.page.map(({ projects, latest }) =>
+        toProjectRow(projects, latest, reviewers),
+      ),
+    };
   },
 });

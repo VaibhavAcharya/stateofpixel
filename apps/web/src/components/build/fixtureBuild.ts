@@ -1,6 +1,6 @@
 import { conclude } from "@stateofpixel/backend/conclude";
 import type { Id } from "@stateofpixel/backend/dataModel";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { DiffStatus, ReviewState } from "../ui";
 import { BUILD_DATA, type BuildData, NEXT_STATE } from "./buildData";
 import type { Build, Snapshot } from "./types";
@@ -148,6 +148,30 @@ export function useFixtureBuild(fixture: BuildFixture): {
     reviewedAt: reviews[snapshot.id]?.reviewedAt ?? createdAt,
   }));
   const counts = countSnapshots(snapshots);
+  const groups = useMemo(() => {
+    const list = (diffStatus: DiffStatus) => ({
+      results: fixture.snapshots
+        .filter((snapshot) => snapshot.diffStatus === diffStatus)
+        .map((snapshot) => ({
+          id: snapshot.id as Id<"snapshots">,
+          name: snapshot.name,
+          diffStatus: snapshot.diffStatus,
+          reviewState: reviews[snapshot.id]?.state ?? snapshot.reviewState,
+          diffRatio: diffRatio(snapshot),
+          browser: snapshot.browser ?? null,
+          unstable: snapshot.unstable ?? false,
+        })),
+      status: "Exhausted" as const,
+      loadMore: () => {},
+    });
+    return {
+      changed: list("changed"),
+      added: list("added"),
+      removed: list("removed"),
+      failed: list("failed"),
+      unchanged: list("unchanged"),
+    };
+  }, [fixture.snapshots, reviews]);
   const build: Build = {
     ...fixture.build,
     buildId: `fixture-${fixture.build.number}` as Id<"builds">,
@@ -163,30 +187,7 @@ export function useFixtureBuild(fixture: BuildFixture): {
 
   const data: BuildData = {
     ...BUILD_DATA,
-    useSnapshotGroups: () => {
-      const list = (diffStatus: DiffStatus) => ({
-        results: snapshots
-          .filter((snapshot) => snapshot.diffStatus === diffStatus)
-          .map((snapshot) => ({
-            id: snapshot.id as Id<"snapshots">,
-            name: snapshot.name,
-            diffStatus: snapshot.diffStatus,
-            reviewState: snapshot.reviewState,
-            diffRatio: diffRatio(snapshot),
-            browser: snapshot.browser ?? null,
-            unstable: snapshot.unstable ?? false,
-          })),
-        status: "Exhausted" as const,
-        loadMore: () => {},
-      });
-      return {
-        changed: list("changed"),
-        added: list("added"),
-        removed: list("removed"),
-        failed: list("failed"),
-        unchanged: list("unchanged"),
-      };
-    },
+    useSnapshotGroups: () => groups,
     useSnapshot: ({ snapshotId }): Snapshot | null => {
       const snapshot = snapshots.find((item) => item.id === snapshotId);
       if (snapshot === undefined) {

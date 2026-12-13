@@ -33,9 +33,12 @@ export async function loadOgPages(server: ViteDevServer) {
   const { PAGES, SITE_URL, ogImagePath } = (await server.ssrLoadModule(
     "/src/lib/pageMeta.ts",
   )) as typeof import("../src/lib/pageMeta");
-  const { DOCS_NAV, docsPath } = (await server.ssrLoadModule(
+  const { DOCS_NAV } = (await server.ssrLoadModule(
     "/src/components/docs/DocsLayout.tsx",
-  )) as { DOCS_NAV: typeof DocsNav; docsPath: (slug: string) => string };
+  )) as { DOCS_NAV: typeof DocsNav };
+  const { docsPath } = (await server.ssrLoadModule(
+    "/src/content/docs/route.ts",
+  )) as typeof import("../src/content/docs/route");
   const { findDoc } = (await server.ssrLoadModule(
     "/src/content/docs/index.ts",
   )) as { findDoc: typeof FindDoc };

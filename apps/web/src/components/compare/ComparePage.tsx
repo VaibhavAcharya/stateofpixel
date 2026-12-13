@@ -1045,15 +1045,3 @@ export function ComparePage({ competitor }: { competitor: Competitor }) {
     </PublicPage>
   );
 }
-
-export function faqJsonLd(competitor: Competitor) {
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: competitor.faq.map(([question, answer]) => ({
-      "@type": "Question",
-      name: question,
-      acceptedAnswer: { "@type": "Answer", text: answer },
-    })),
-  });
-}

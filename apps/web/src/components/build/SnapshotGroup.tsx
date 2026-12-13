@@ -1,6 +1,6 @@
 import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react/ssr";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef } from "react";
+import { memo, type ReactNode, useEffect, useRef } from "react";
 import { formatCount, formatPercent } from "../../lib/format";
 import {
   DIFF_ICONS,
@@ -93,7 +93,7 @@ export function SnapshotGroup({
               <SnapshotRowLink
                 key={item.row.id}
                 row={item.row}
-                only={some ? onlyBrowsers([item.row], browsers) : null}
+                only={some ? onlyLabel([item.row], browsers) : null}
                 selected={item.row.id === selectedId}
                 linkParams={linkParams}
                 onSelect={onSelect}
@@ -103,9 +103,13 @@ export function SnapshotGroup({
                 key={item.key}
                 story={item}
                 open={!closedStories.has(item.key)}
-                onToggle={() => onToggleStory(item.key)}
-                only={onlyBrowsers(item.rows, browsers)}
-                selectedId={selectedId}
+                onToggleStory={onToggleStory}
+                only={onlyLabel(item.rows, browsers)}
+                selectedId={
+                  item.rows.some((row) => row.id === selectedId)
+                    ? selectedId
+                    : undefined
+                }
                 focused={selectedStory === item.key}
                 linkParams={linkParams}
                 onSelect={onSelect}
@@ -168,10 +172,14 @@ function useScrollIntoList(selected: boolean) {
   return item;
 }
 
-function OnlyLabel({ browsers }: { browsers: string[] }) {
+function onlyLabel(rows: SnapshotRow[], browsers: string[]) {
+  return onlyBrowsers(rows, browsers)?.join(", ") ?? null;
+}
+
+function OnlyLabel({ browsers }: { browsers: string }) {
   return (
     <span className="shrink-0 rounded-xs bg-changed-bg px-1.5 text-2xs leading-5 font-medium text-changed">
-      {browsers.join(", ")}
+      {browsers}
     </span>
   );
 }
@@ -225,7 +233,7 @@ function rowLabel(row: SnapshotRow, name = row.name) {
   return `${name}, ${row.diffStatus}${ratio}${review}`;
 }
 
-function SnapshotRowLink({
+const SnapshotRowLink = memo(function SnapshotRowLink({
   row,
   only = null,
   variant = false,
@@ -234,7 +242,7 @@ function SnapshotRowLink({
   onSelect,
 }: {
   row: SnapshotRow;
-  only?: string[] | null;
+  only?: string | null;
   variant?: boolean;
   selected: boolean;
   linkParams: BuildLinkParams | null;
@@ -277,27 +285,44 @@ function SnapshotRowLink({
       </RowLink>
     </li>
   );
+});
+
+type StoryRowsProps = {
+  story: Extract<SnapshotItem, { kind: "story" }>;
+  open: boolean;
+  onToggleStory: (key: string) => void;
+  only: string | null;
+  selectedId: string | undefined;
+  focused: boolean;
+  linkParams: BuildLinkParams | null;
+  onSelect: (row: SnapshotRow, story?: string) => void;
+};
+
+function sameStoryRows(before: StoryRowsProps, after: StoryRowsProps) {
+  return (
+    before.story.key === after.story.key &&
+    before.story.rows.length === after.story.rows.length &&
+    before.story.rows.every((row, index) => row === after.story.rows[index]) &&
+    before.open === after.open &&
+    before.onToggleStory === after.onToggleStory &&
+    before.only === after.only &&
+    before.selectedId === after.selectedId &&
+    before.focused === after.focused &&
+    before.linkParams === after.linkParams &&
+    before.onSelect === after.onSelect
+  );
 }
 
-function StoryRows({
+const StoryRows = memo(function StoryRows({
   story,
   open,
-  onToggle,
+  onToggleStory,
   only,
   selectedId,
   focused,
   linkParams,
   onSelect,
-}: {
-  story: Extract<SnapshotItem, { kind: "story" }>;
-  open: boolean;
-  onToggle: () => void;
-  only: string[] | null;
-  selectedId: string | undefined;
-  focused: boolean;
-  linkParams: BuildLinkParams | null;
-  onSelect: (row: SnapshotRow, story?: string) => void;
-}) {
+}: StoryRowsProps) {
   const contains = story.rows.some((row) => row.id === selectedId);
   const selected = contains && (!open || focused);
   const item = useScrollIntoList(selected);
@@ -341,7 +366,7 @@ function StoryRows({
           aria-expanded={open}
           aria-label={`${open ? "Hide" : "Show"} the ${formatCount(story.rows.length)} snapshots of ${story.name}`}
           className="absolute inset-y-1 right-1 flex w-10 items-center justify-end gap-1 rounded-xs pr-1.5 text-xs text-muted-foreground tabular-nums hover:bg-card hover:text-foreground"
-          onClick={onToggle}
+          onClick={() => onToggleStory(story.key)}
         >
           {formatCount(story.rows.length)}
           <Caret size={10} weight="bold" />
@@ -360,4 +385,4 @@ function StoryRows({
         ))}
     </>
   );
-}
+}, sameStoryRows);

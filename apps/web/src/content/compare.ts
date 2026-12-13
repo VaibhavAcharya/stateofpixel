@@ -1290,3 +1290,15 @@ export const COMPARE_PAGE: PageMeta = {
 export function findCompetitor(slug: string): Competitor | undefined {
   return COMPETITORS.find((competitor) => competitor.slug === slug);
 }
+
+export function faqJsonLd(competitor: Competitor) {
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: competitor.faq.map(([question, answer]) => ({
+      "@type": "Question",
+      name: question,
+      acceptedAnswer: { "@type": "Answer", text: answer },
+    })),
+  });
+}

@@ -2,10 +2,9 @@ import { Link } from "@tanstack/react-router";
 import type { MDXComponents } from "mdx/types";
 import { Children, type ReactNode } from "react";
 import { findDoc } from "../../content/docs";
-import { pageLinks, pageMeta, SITE_URL } from "../../lib/pageMeta";
 import { CodeBlock as Block, type Snippet } from "../CodeBlock";
 import { Kbd } from "../ui";
-import { Code, DocsPage, DocsPageLink, docsPath, H2 } from "./DocsLayout";
+import { Code, DocsPage, DocsPageLink, H2 } from "./DocsLayout";
 import {
   CheckStatesTable,
   CliCommands,
@@ -109,27 +108,4 @@ export function DocsArticle({ slug }: { slug: string }) {
       <Content components={docsComponents} />
     </DocsPage>
   );
-}
-
-export function docsHead(slug: string) {
-  const meta = findDoc(slug)?.meta;
-  if (meta === undefined) {
-    return {};
-  }
-  const page = {
-    path: docsPath(slug),
-    title: meta.title,
-    description: meta.description,
-  };
-  return {
-    meta: [{ title: `${meta.title} / Docs / stateofpixel` }, ...pageMeta(page)],
-    links: [
-      ...pageLinks(page),
-      {
-        rel: "alternate",
-        type: "text/markdown",
-        href: `${SITE_URL}${page.path}.md`,
-      },
-    ],
-  };
 }

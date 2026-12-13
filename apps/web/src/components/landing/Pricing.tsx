@@ -4,7 +4,6 @@ import {
   MAX_RETENTION_DAYS,
   MIN_RETENTION_DAYS,
 } from "@stateofpixel/backend/limits";
-import { PLAN_STORAGE_LIMIT_BYTES } from "@stateofpixel/backend/storage";
 import { useState } from "react";
 import {
   Badge,
@@ -23,7 +22,7 @@ import {
 import { api, useQuery } from "../../lib/backend";
 import { ARGOS, CHROMATIC, cheapestPlan } from "../../lib/competitorPricing";
 import { SUPPORT_EMAIL } from "../../lib/supportEmail";
-import type { PaidPlan } from "../../lib/useBilling";
+import { gigabytesOf, TIERS, type Tier } from "../../lib/tiers";
 import { AuthButton } from "../SignIn";
 import { LeadCopy } from "../ui";
 
@@ -32,24 +31,8 @@ const SECTION = "mx-auto w-full max-w-[1416px] px-4 py-16 sm:px-6 sm:py-24";
 const RETENTION_DAYS = DEFAULT_RETENTION_DAYS;
 const YEARLY_DISCOUNT = 0.1;
 
-const gigabytesOf = (plan: keyof typeof PLAN_STORAGE_LIMIT_BYTES) =>
-  PLAN_STORAGE_LIMIT_BYTES[plan] / 1024 ** 3;
-
 const FREE_GIGABYTES = gigabytesOf("free");
 const LARGEST_GIGABYTES = gigabytesOf("500gb");
-
-export type Tier = {
-  plan: "free" | PaidPlan;
-  gigabytes: number;
-  monthly: number;
-};
-
-export const TIERS: Tier[] = [
-  { plan: "free", gigabytes: FREE_GIGABYTES, monthly: 0 },
-  { plan: "25gb", gigabytes: gigabytesOf("25gb"), monthly: 15 },
-  { plan: "100gb", gigabytes: gigabytesOf("100gb"), monthly: 100 },
-  { plan: "500gb", gigabytes: LARGEST_GIGABYTES, monthly: 500 },
-];
 
 export type Billing = "monthly" | "yearly";
 

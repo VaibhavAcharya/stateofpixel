@@ -1,15 +1,17 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { QUICKSTART } from "../../components/docs/DocsLayout";
-import { DocsArticle, docsHead } from "../../components/docs/mdx";
-import { findDoc } from "../../content/docs";
+import { DocsArticle } from "../../components/docs/mdx";
+import { docsHead, loadDocMeta, QUICKSTART } from "../../content/docs/route";
 
 export const Route = createFileRoute("/docs/$slug")({
-  loader: ({ params }) => {
-    if (params.slug === QUICKSTART || findDoc(params.slug) === undefined) {
+  loader: async ({ params }) => {
+    const meta =
+      params.slug === QUICKSTART ? undefined : await loadDocMeta(params.slug);
+    if (meta === undefined) {
       throw notFound();
     }
+    return meta;
   },
-  head: ({ params }) => docsHead(params.slug),
+  head: ({ params, loaderData }) => docsHead(params.slug, loaderData),
   component: DocRoute,
 });
 

@@ -151,8 +151,14 @@ export function queryOptions<Ref extends FunctionReference<"query">>(
   };
 }
 
+export const POLL_MS = 8000;
+
+type PollInterval<Data> =
+  | number
+  | false
+  | ((data: Data | undefined) => number | false);
+
 const LIVE_OPTIONS = {
-  refetchInterval: 5000,
   refetchIntervalInBackground: false,
   refetchOnWindowFocus: true,
   retry: (failureCount: number, error: Error) =>
@@ -165,6 +171,29 @@ export function useQuery<Ref extends FunctionReference<"query">>(
   ref: Ref,
   ...[args]: ArgsOrSkip<Ref>
 ): FunctionReturnType<Ref> | undefined {
+  return useBackendQuery(ref, args, POLL_MS);
+}
+
+export function useStaticQuery<Ref extends FunctionReference<"query">>(
+  ref: Ref,
+  ...[args]: ArgsOrSkip<Ref>
+): FunctionReturnType<Ref> | undefined {
+  return useBackendQuery(ref, args, false);
+}
+
+export function usePolledQuery<Ref extends FunctionReference<"query">>(
+  ref: Ref,
+  interval: PollInterval<FunctionReturnType<Ref>>,
+  ...[args]: ArgsOrSkip<Ref>
+): FunctionReturnType<Ref> | undefined {
+  return useBackendQuery(ref, args, interval);
+}
+
+function useBackendQuery<Ref extends FunctionReference<"query">>(
+  ref: Ref,
+  args: FunctionArgs<Ref> | "skip" | undefined,
+  interval: PollInterval<FunctionReturnType<Ref>>,
+): FunctionReturnType<Ref> | undefined {
   const skip = args === "skip";
   const { data } = useTanstackQuery({
     ...(skip
@@ -172,6 +201,10 @@ export function useQuery<Ref extends FunctionReference<"query">>(
       : queryOptions(ref, args ?? {})),
     enabled: !skip,
     ...LIVE_OPTIONS,
+    refetchInterval:
+      typeof interval === "function"
+        ? (query) => interval(query.state.data as FunctionReturnType<Ref>)
+        : interval,
   });
   return data as FunctionReturnType<Ref> | undefined;
 }
@@ -208,7 +241,12 @@ export function usePaginatedQuery<Ref extends PaginatedReference>(
   {
     initialNumItems,
     keepPrevious = false,
-  }: { initialNumItems: number; keepPrevious?: boolean },
+    interval = POLL_MS,
+  }: {
+    initialNumItems: number;
+    keepPrevious?: boolean;
+    interval?: number | false;
+  },
 ): UsePaginatedQueryReturnType<Ref> {
   const skip = args === "skip";
   const nextNumItems = useRef(initialNumItems);
@@ -233,6 +271,7 @@ export function usePaginatedQuery<Ref extends PaginatedReference>(
       enabled: !skip,
       placeholderData: keepPrevious && !skip ? keepPreviousData : undefined,
       ...LIVE_OPTIONS,
+      refetchInterval: interval,
     });
   const results = useMemo(
     () => data?.pages.flatMap((page) => page.page) ?? [],
@@ -381,6 +420,7 @@ function createMutation<Ref extends FunctionReference>(
   queryClient: QueryClient,
   ref: Ref,
   update: OptimisticUpdate<FunctionArgs<Ref>> | undefined,
+  invalidate: boolean,
 ): ReactMutation<Ref> {
   const mutate = async (...[args]: OptionalArgs<Ref>) => {
     let rollback = () => {};
@@ -392,7 +432,9 @@ function createMutation<Ref extends FunctionReference>(
     }
     try {
       const result = await callBackend<FunctionReference>(ref, args);
-      await queryClient.invalidateQueries({ queryKey: [BACKEND] });
+      if (invalidate) {
+        await queryClient.invalidateQueries({ queryKey: [BACKEND] });
+      }
       return result as FunctionReturnType<Ref>;
     } catch (error) {
       rollback();
@@ -401,17 +443,18 @@ function createMutation<Ref extends FunctionReference>(
   };
   return Object.assign(mutate, {
     withOptimisticUpdate: (next: OptimisticUpdate<FunctionArgs<Ref>>) =>
-      createMutation(queryClient, ref, next),
+      createMutation(queryClient, ref, next, invalidate),
   }) as ReactMutation<Ref>;
 }
 
 export function useMutation<Ref extends FunctionReference<"mutation">>(
   ref: Ref,
+  { invalidate = true }: { invalidate?: boolean } = {},
 ): ReactMutation<Ref> {
   const queryClient = useQueryClient();
   return useMemo(
-    () => createMutation(queryClient, ref, undefined),
-    [queryClient, ref],
+    () => createMutation(queryClient, ref, undefined, invalidate),
+    [queryClient, ref, invalidate],
   );
 }
 
@@ -420,7 +463,7 @@ export function useAction<Ref extends FunctionReference<"action">>(
 ): ReactAction<Ref> {
   const queryClient = useQueryClient();
   return useMemo(
-    () => createMutation(queryClient, ref, undefined),
+    () => createMutation(queryClient, ref, undefined, true),
     [queryClient, ref],
   );
 }
