@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { QUICKSTART } from "../../components/docs/DocsLayout";
-import { DocsArticle, docsHead } from "../../components/docs/mdx";
+import { DocsArticle } from "../../components/docs/mdx";
+import { docsHead, loadDocMeta, QUICKSTART } from "../../content/docs/route";
 
 export const Route = createFileRoute("/docs/")({
-  head: () => docsHead(QUICKSTART),
+  loader: () => loadDocMeta(QUICKSTART),
+  head: ({ loaderData }) => docsHead(QUICKSTART, loaderData),
   component: () => <DocsArticle slug={QUICKSTART} />,
 });

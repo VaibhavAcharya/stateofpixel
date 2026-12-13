@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { ComparePage, faqJsonLd } from "../../components/compare/ComparePage";
-import { findCompetitor } from "../../content/compare";
+import { ComparePage } from "../../components/compare/ComparePage";
+import { faqJsonLd, findCompetitor } from "../../content/compare";
 import { pageLinks, pageMeta } from "../../lib/pageMeta";
 
 export const Route = createFileRoute("/compare/$slug")({

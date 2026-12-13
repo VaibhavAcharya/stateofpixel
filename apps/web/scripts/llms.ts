@@ -12,7 +12,10 @@ import type * as Pricing from "../src/components/landing/Pricing";
 import type * as Sections from "../src/components/landing/sections";
 import type * as Compare from "../src/content/compare";
 import type * as Docs from "../src/content/docs";
+import type * as DocsRoute from "../src/content/docs/route";
+import type * as Faq from "../src/content/faq";
 import type * as PageMetaModule from "../src/lib/pageMeta";
+import type * as Tiers from "../src/lib/tiers";
 
 type HastNode = Root | RootContent;
 
@@ -273,6 +276,9 @@ type Modules = {
   pageMeta: typeof PageMetaModule;
   docsLayout: typeof DocsLayout;
   docs: typeof Docs;
+  docsRoute: typeof DocsRoute;
+  faq: typeof Faq;
+  tiers: typeof Tiers;
   compare: typeof Compare;
   comparePage: typeof ComparePage;
   landing: typeof Sections;
@@ -287,6 +293,11 @@ export async function loadLlmsModules(server: ViteDevServer): Promise<Modules> {
       "/src/components/docs/DocsLayout.tsx",
     )) as Modules["docsLayout"],
     docs: (await load("/src/content/docs/index.ts")) as Modules["docs"],
+    docsRoute: (await load(
+      "/src/content/docs/route.ts",
+    )) as Modules["docsRoute"],
+    faq: (await load("/src/content/faq.ts")) as Modules["faq"],
+    tiers: (await load("/src/lib/tiers.ts")) as Modules["tiers"],
     compare: (await load("/src/content/compare.ts")) as Modules["compare"],
     comparePage: (await load(
       "/src/components/compare/ComparePage.tsx",
@@ -306,7 +317,8 @@ type Section = { title: string; entries: Entry[] };
 
 function llmsSections(modules: Modules): Section[] {
   const { PAGES } = modules.pageMeta;
-  const { DOCS_NAV, docsPath } = modules.docsLayout;
+  const { DOCS_NAV } = modules.docsLayout;
+  const { docsPath } = modules.docsRoute;
   const { COMPARE_PAGE, COMPETITORS } = modules.compare;
   const navSlugs = new Set(
     DOCS_NAV.flatMap((group) => group.pages).map(({ slug }) => slug),
@@ -357,8 +369,10 @@ function llmsSections(modules: Modules): Section[] {
 }
 
 function homeMarkdown(modules: Modules, link: (path: string) => string) {
-  const { HOW_STEPS, ACCESS, PIPELINES, PROMISES, FAQ } = modules.landing;
-  const { TIERS, monthlyPrice, formatPrice } = modules.pricing;
+  const { HOW_STEPS, ACCESS, PIPELINES, PROMISES } = modules.landing;
+  const { FAQ } = modules.faq;
+  const { TIERS } = modules.tiers;
+  const { monthlyPrice, formatPrice } = modules.pricing;
   const { COMPETITORS } = modules.compare;
   return sections([
     "# stateofpixel",
@@ -516,7 +530,8 @@ function entryList(entries: Entry[], link: (path: string) => string): string {
 
 function keyFacts(modules: Modules, link: (path: string) => string): string[] {
   const { HOW_STEPS, PROMISES } = modules.landing;
-  const { TIERS, monthlyPrice, formatPrice } = modules.pricing;
+  const { TIERS } = modules.tiers;
+  const { monthlyPrice, formatPrice } = modules.pricing;
   const [free, smallest] = TIERS;
   if (free === undefined || smallest === undefined) {
     throw new Error("Pricing needs a free and a paid tier");
@@ -573,7 +588,7 @@ export async function buildLlmsFiles(
   const link = (path: string) =>
     `${SITE_URL}${markdownPaths.get(path) ?? path}`;
   const { COMPARE_PAGE, COMPETITORS } = modules.compare;
-  const { docsPath, QUICKSTART } = modules.docsLayout;
+  const { docsPath, QUICKSTART } = modules.docsRoute;
 
   const files = new Map<string, string>();
   for (const entry of entries) {

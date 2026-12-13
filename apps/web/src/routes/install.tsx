@@ -7,7 +7,7 @@ import { AppShell } from "../components/AppShell";
 import { Page, PageHeader } from "../components/Page";
 import { RequireAuth } from "../components/RequireAuth";
 import { EmptyState, SkeletonRows, Spinner } from "../components/ui";
-import { api, useAction, useQuery } from "../lib/backend";
+import { api, useAction, useQuery, useStaticQuery } from "../lib/backend";
 import { errorCode } from "../lib/errorCode";
 import { useDisconnectExpiredGithub } from "../lib/useDisconnectExpiredGithub";
 import { useListKeys } from "../lib/useListKeys";
@@ -28,7 +28,7 @@ function Install() {
 
 function Accounts() {
   const accounts = useQuery(api.me.accounts);
-  const installUrl = useQuery(api.me.installUrl);
+  const installUrl = useStaticQuery(api.me.installUrl);
   const refreshAccounts = useAction(api.me.refreshAccounts);
   const disconnectGithub = useDisconnectExpiredGithub();
   const [refreshing, setRefreshing] = useState(true);

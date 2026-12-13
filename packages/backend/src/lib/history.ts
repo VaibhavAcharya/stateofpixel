@@ -9,7 +9,9 @@ const FLAKY_BUILDS = 10;
 const FLAKY_MIN_FLIPS = 2;
 const SAME_COMMIT_BUILDS = 10;
 
-export function isBaselineCandidate(build: Doc<"builds">): boolean {
+export function isBaselineCandidate(
+  build: Pick<Doc<"builds">, "status" | "conclusion" | "fullRows">,
+): boolean {
   return (
     build.status === "finalized" &&
     (build.conclusion === "approved" || build.conclusion === "no_changes") &&

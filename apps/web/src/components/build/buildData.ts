@@ -1,7 +1,7 @@
 import { conclude } from "@stateofpixel/backend/conclude";
 import type { Id } from "@stateofpixel/backend/dataModel";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext } from "react";
 import {
   api,
   useMutation,
@@ -227,15 +227,17 @@ function useMarkUnstable() {
 function useSelection(params: BuildLinkParams): Selection {
   const { snapshotId } = useParams({ strict: false });
   const navigate = useNavigate();
-  return {
-    snapshotId,
-    select: (id, options) =>
+  const { owner, repo, number } = params;
+  const select = useCallback<Selection["select"]>(
+    (id, options) =>
       void navigate({
         to: "/$owner/$repo/builds/$number/snapshots/$snapshotId",
-        params: { ...params, snapshotId: id },
+        params: { owner, repo, number, snapshotId: id },
         replace: options?.replace,
       }),
-  };
+    [navigate, owner, repo, number],
+  );
+  return { snapshotId, select };
 }
 
 export const BUILD_DATA: BuildData = {

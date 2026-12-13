@@ -28,25 +28,16 @@ import {
   Button,
 } from "uiofcraft";
 import { findDoc } from "../../content/docs";
+import { FAQ, QUESTIONS } from "../../content/faq";
 import { track } from "../../lib/analytics";
 import { BOOKING_URL } from "../../lib/booking";
 import { facts } from "../docs/facts";
 import { type Icon, LeadCopy } from "../ui";
-import { FAQ, MUTED_BAND, SECTION } from "./sections";
+import { MUTED_BAND, SECTION } from "./sections";
 
 const DOTTED = "border-border";
 
 const ANSWERS = new Map(FAQ);
-
-const ANSWERED_ABOVE = [
-  "What do you receive from my CI?",
-  "What happens when stateofpixel is down?",
-  "What happens when the free storage is full?",
-];
-
-export const QUESTIONS = FAQ.filter(
-  ([question]) => !ANSWERED_ABOVE.includes(question),
-);
 
 function ListTitle({ children }: { children: ReactNode }) {
   return (

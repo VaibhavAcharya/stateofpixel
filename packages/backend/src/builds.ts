@@ -360,22 +360,42 @@ async function selectBaseline(
   buildName: string,
   ancestors: string[],
 ): Promise<Doc<"builds"> | null> {
-  for (const commitSha of ancestors.slice(0, MAX_ANCESTORS)) {
-    const candidates = await ctx.db
-      .select()
-      .from(builds)
-      .where(
-        and(
-          eq(builds.projectId, projectId),
-          eq(builds.buildName, buildName),
-          eq(builds.commitSha, commitSha),
-        ),
-      )
-      .orderBy(desc(builds.number))
-      .limit(BUILDS_PER_COMMIT);
-    const baseline = candidates.find(isBaselineCandidate);
+  const commits = ancestors.slice(0, MAX_ANCESTORS);
+  if (commits.length === 0) {
+    return null;
+  }
+  const ranked = ctx.db
+    .select({
+      _id: builds._id,
+      commitSha: builds.commitSha,
+      number: builds.number,
+      status: builds.status,
+      conclusion: builds.conclusion,
+      fullRows: builds.fullRows,
+      rank: sql<number>`row_number() over (partition by ${builds.commitSha} order by ${builds.number} desc)`.as(
+        "rank",
+      ),
+    })
+    .from(builds)
+    .where(
+      and(
+        eq(builds.projectId, projectId),
+        eq(builds.buildName, buildName),
+        inArray(builds.commitSha, commits),
+      ),
+    )
+    .as("ranked");
+  const candidates = await ctx.db
+    .select()
+    .from(ranked)
+    .where(sql`${ranked.rank} <= ${BUILDS_PER_COMMIT}`)
+    .orderBy(desc(ranked.number));
+  for (const commitSha of commits) {
+    const baseline = candidates.find(
+      (build) => build.commitSha === commitSha && isBaselineCandidate(build),
+    );
     if (baseline !== undefined) {
-      return baseline;
+      return getBuild(ctx, baseline._id);
     }
   }
   return null;
@@ -1298,14 +1318,17 @@ export const list = query({
         .limit(limit)
         .offset(offset),
     );
-    const rows = [];
-    for (const build of page.page) {
-      rows.push({
+    const reviewers = await buildReviewers(
+      ctx,
+      page.page.map((build) => build._id),
+    );
+    return {
+      ...page,
+      page: page.page.map((build) => ({
         ...toBuildSummary(build),
-        reviewers: await buildReviewers(ctx, build._id),
-      });
-    }
-    return { ...page, page: rows };
+        reviewers: reviewers.get(build._id) ?? [],
+      })),
+    };
   },
 });
 

@@ -55,7 +55,12 @@ import {
   useSidebar,
 } from "uiofcraft";
 import { useAuthActions } from "../lib/auth";
-import { api, usePaginatedQuery, useQuery } from "../lib/backend";
+import {
+  api,
+  usePaginatedQuery,
+  useQuery,
+  useStaticQuery,
+} from "../lib/backend";
 import { formatCount } from "../lib/format";
 import { isLab } from "../lib/lab";
 import { type Theme, useTheme } from "../lib/theme";
@@ -452,7 +457,7 @@ function ProjectPages({ owner, repo }: { owner: string; repo: string }) {
 
 function AccountsGroup() {
   const accounts = useQuery(api.me.accounts);
-  const installUrl = useQuery(api.me.installUrl);
+  const installUrl = useStaticQuery(api.me.installUrl);
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Accounts</SidebarGroupLabel>
@@ -495,7 +500,7 @@ function AccountsGroup() {
 
 function AccountSwitcher({ owner }: { owner: string }) {
   const accounts = useQuery(api.me.accounts);
-  const installUrl = useQuery(api.me.installUrl);
+  const installUrl = useStaticQuery(api.me.installUrl);
   const plan = accounts?.find((account) => account.login === owner)?.plan;
 
   return (
@@ -569,7 +574,7 @@ const THEME_OPTIONS: { value: Theme; label: string; icon: typeof SunIcon }[] = [
 ];
 
 function UserMenu() {
-  const viewer = useQuery(api.users.viewer);
+  const viewer = useStaticQuery(api.users.viewer);
   const { signOut } = useAuthActions();
   const navigate = useNavigate();
   const [theme, setTheme] = useTheme();

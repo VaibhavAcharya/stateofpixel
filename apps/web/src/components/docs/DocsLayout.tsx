@@ -6,6 +6,7 @@ import {
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useState } from "react";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "uiofcraft";
+import { QUICKSTART } from "../../content/docs/route";
 import { PublicPage, WIDE } from "../landing/sections";
 
 export const DOCS_NAV = [
@@ -76,12 +77,6 @@ export const DOCS_NAV = [
     ],
   },
 ];
-
-export const QUICKSTART = "quickstart";
-
-export function docsPath(slug: string): string {
-  return slug === QUICKSTART ? "/docs" : `/docs/${slug}`;
-}
 
 const PAGES = DOCS_NAV.flatMap((group) => group.pages);
 

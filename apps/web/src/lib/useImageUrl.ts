@@ -35,7 +35,7 @@ function subscribe(listener: () => void) {
 
 export function useImageUrl(url: string | undefined): string | undefined {
   const projectId = url?.match(PRIVATE_IMAGE)?.[1] ?? null;
-  const requestGrant = useMutation(api.images.grant);
+  const requestGrant = useMutation(api.images.grant, { invalidate: false });
   const grant = useSyncExternalStore(
     subscribe,
     () => (projectId === null ? undefined : grants.get(projectId)),

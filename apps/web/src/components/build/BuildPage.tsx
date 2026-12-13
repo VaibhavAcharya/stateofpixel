@@ -8,8 +8,10 @@ import {
   type CSSProperties,
   createContext,
   type RefObject,
+  useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -148,7 +150,10 @@ export function BuildPage({
   const settings = useViewerSettings();
   const { toasts, show, dismiss } = useToasts();
   const data = useBuildData();
-  const linkParams = { owner, repo, number: String(build.number) };
+  const linkParams = useMemo(
+    () => ({ owner, repo, number: String(build.number) }),
+    [owner, repo, build.number],
+  );
   const { snapshotId, select: selectId } = data.useSelection(linkParams);
   const applyReview = data.useApplyReview();
   const addComment = data.useAddComment();
@@ -219,16 +224,29 @@ export function BuildPage({
       ? []
       : itemRows(item).filter((row) => row.reviewState !== "none");
 
-  const toggleStory = (key: string) =>
-    setClosedStories((value) => {
-      const next = new Set(value);
-      if (next.has(key)) {
-        next.delete(key);
-      } else {
-        next.add(key);
+  const toggleStory = useCallback(
+    (key: string) =>
+      setClosedStories((value) => {
+        const next = new Set(value);
+        if (next.has(key)) {
+          next.delete(key);
+        } else {
+          next.add(key);
+        }
+        return next;
+      }),
+    [],
+  );
+  const selectFromList = useCallback(
+    (row: SnapshotRow, story?: string) => {
+      setListOpen(false);
+      setSelectedStory(story);
+      if (!links) {
+        selectId(row.id);
       }
-      return next;
-    });
+    },
+    [links, selectId],
+  );
   const currentStoryKey = () => {
     const row = current === undefined ? undefined : itemRows(current)[0];
     if (row === undefined) {
@@ -618,13 +636,7 @@ export function BuildPage({
                   selectedId={snapshotId}
                   selectedStory={selectedStory}
                   linkParams={links ? linkParams : null}
-                  onSelect={(row, story) => {
-                    setListOpen(false);
-                    setSelectedStory(story);
-                    if (!links) {
-                      selectId(row.id);
-                    }
-                  }}
+                  onSelect={selectFromList}
                 />
               );
             })}

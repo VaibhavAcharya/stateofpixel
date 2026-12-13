@@ -586,6 +586,14 @@ it("sorts and searches account projects", async () => {
     "web-app",
   ]);
   expect(await names({ search: "docs" })).toEqual(["docs-site"]);
+  const [docsSite] = (
+    await user.query(api.accounts.projects, {
+      login: "acme",
+      search: "docs",
+      paginationOpts: firstPage,
+    })
+  ).page;
+  expect(docsSite).toMatchObject({ name: "docs-site", latestBuild: null });
   const [webApp] = (
     await user.query(api.accounts.projects, {
       login: "acme",
@@ -661,6 +669,14 @@ it("lists who reviewed the latest build on the project row", async () => {
   expect(await latestBuild()).toMatchObject({
     reviewers: [{ login: "octocat", image: null }],
   });
+  expect(
+    (
+      await user.query(api.builds.list, { ...repo, paginationOpts: firstPage })
+    ).page.map(({ number, reviewers }) => ({ number, reviewers })),
+  ).toEqual([
+    { number: 2, reviewers: [{ login: "octocat", image: null }] },
+    { number: 1, reviewers: [] },
+  ]);
 });
 
 it("approves, rejects and undoes a snapshot and updates the build", async () => {

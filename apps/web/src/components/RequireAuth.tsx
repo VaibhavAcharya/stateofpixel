@@ -5,7 +5,7 @@ import {
   isAuthCallback,
   Unauthenticated,
 } from "../lib/auth";
-import { api, useQuery } from "../lib/backend";
+import { api, useStaticQuery } from "../lib/backend";
 import { ConnectGithubScreen, SignInScreen, SigningIn } from "./SignIn";
 import { Skeleton } from "./ui";
 
@@ -34,7 +34,7 @@ function RequireGithub({
   redirectTo: string;
   children: ReactNode;
 }) {
-  const viewer = useQuery(api.users.viewer);
+  const viewer = useStaticQuery(api.users.viewer);
   if (viewer === undefined) {
     return <HeaderSkeleton />;
   }

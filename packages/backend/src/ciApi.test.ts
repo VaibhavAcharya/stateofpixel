@@ -417,6 +417,29 @@ it("compares a build against the nearest approved ancestor", async () => {
   });
 });
 
+it("picks the baseline by ancestor order and skips unapproved builds", async () => {
+  const { t } = await setup();
+  const header = [{ name: "Header", content: "header-v1" }];
+  await runBuild(t, { commit: "c1", images: header });
+  await runBuild(t, { commit: "c2", ancestors: ["c1"], images: header });
+  await runBuild(t, {
+    commit: "c3",
+    ancestors: ["c2", "c1"],
+    prNumber: 7,
+    images: [{ name: "Header", content: "header-v2" }],
+    changed: ["Header"],
+  });
+
+  const { created } = await runBuild(t, {
+    commit: "c4",
+    ancestors: ["c3", "c1", "c2"],
+    prNumber: 8,
+    images: header,
+  });
+
+  expect(created.baseline).toEqual({ buildNumber: 1, commit: "c1" });
+});
+
 it("tags images with their project and whether the default branch uses them", async () => {
   const { t } = await setup();
   await runBuild(t, {

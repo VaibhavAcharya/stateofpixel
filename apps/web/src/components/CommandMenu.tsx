@@ -140,7 +140,7 @@ function CommandMenuContent({
     owner === undefined || isLab(owner)
       ? "skip"
       : { login: owner, sort: "name", order: "asc" },
-    { initialNumItems: PROJECT_LIMIT },
+    { initialNumItems: PROJECT_LIMIT, live: false },
   );
 
   const go = (run: () => void) => () => {

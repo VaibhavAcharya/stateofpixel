@@ -2,19 +2,21 @@ import { createFileRoute } from "@tanstack/react-router";
 import { CostCalculator } from "../components/compare/CostCalculator";
 import { SpeedSection } from "../components/landing/Numbers";
 import { PipelinesSection } from "../components/landing/Pipelines";
-import { PricingPlans, TIERS } from "../components/landing/Pricing";
+import { PricingPlans } from "../components/landing/Pricing";
 import {
   FinalStartFree,
   HeroCentered,
   HowSteps,
   PublicPage,
-  REPO_URL,
   SwitchStrip,
   TeamSection,
 } from "../components/landing/sections";
-import { QUESTIONS, TrustSection } from "../components/landing/Trust";
+import { TrustSection } from "../components/landing/Trust";
+import { QUESTIONS } from "../content/faq";
+import { REPO_URL } from "../lib/links";
 import { PAGES, pageLinks, pageMeta, SITE_URL } from "../lib/pageMeta";
 import { SUPPORT_EMAIL } from "../lib/supportEmail";
+import { TIERS } from "../lib/tiers";
 
 export const Route = createFileRoute("/")({
   head: () => ({

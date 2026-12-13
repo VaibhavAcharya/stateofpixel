@@ -22,18 +22,14 @@ import {
 import type { Subscription } from "../lib/accountAlert";
 import { api, useQuery } from "../lib/backend";
 import { formatDate } from "../lib/format";
+import { TIERS } from "../lib/tiers";
 import {
   type BillingInterval,
   type PaidPlan,
   type PlanChange,
   useBilling,
 } from "../lib/useBilling";
-import {
-  type Billing,
-  formatPrice,
-  monthlyPrice,
-  TIERS,
-} from "./landing/Pricing";
+import { type Billing, formatPrice, monthlyPrice } from "./landing/Pricing";
 import { Menu, MenuSeparator } from "./Menu";
 import { Tooltip } from "./ui";
 
