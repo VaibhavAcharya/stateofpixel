@@ -78,7 +78,7 @@ Roles on the account, which decide who changes the plan, are read from GitHub ea
 
 ## New pushes
 
-A new push on the pull request makes a new build, and the older build is marked superseded, with a link to the newest one. A superseded build cannot be reviewed, so review the newest one. Approvals carry over: if an image was approved in an earlier build of the same pull request and suite, it is approved again, and the page says who approved it and in which build. So a rebase does not ask you to review the same pixels twice.
+A new push on the pull request makes a new build, and the older build is marked superseded, with a link to the newest one. A superseded build cannot be reviewed, so review the newest one. Approvals carry over: if an image was approved in an earlier build of the same pull request and suite, it is approved again, and the page says who approved it and in which build. So a rebase does not ask you to review the same pixels twice. Approvals also carry over from other pull requests that have a build at one of the commits in the build's history, for example the entries ahead of a pull request in a merge queue, so a queued pull request does not ask you to review again what the pull request ahead of it already had approved.
 
 Rejections do not carry over. A rejected image that shows up again is pending, with a note that it was rejected before.
 
