@@ -1016,6 +1016,82 @@ it("carries approvals over to new builds of the same PR", async () => {
   expect(third.build.counts).toMatchObject({ pending: 2, approved: 0 });
 });
 
+it("carries approvals over from pull requests in the build's history", async () => {
+  const { t } = await setup();
+  await runBuild(t, {
+    commit: "c1",
+    images: [
+      { name: "Header", content: "header-v1" },
+      { name: "Footer", content: "footer-v1" },
+    ],
+  });
+  // PR 7 changes Header and is approved on its head commit.
+  await runBuild(t, {
+    commit: "c2",
+    ancestors: ["c1"],
+    prNumber: 7,
+    images: [
+      { name: "Header", content: "header-v2" },
+      { name: "Footer", content: "footer-v1" },
+    ],
+    changed: ["Header"],
+  });
+  const { snapshot, review } = await reviewer(t);
+  await review(2, "Header", "approve");
+
+  // PR 7's merge queue build is still running, so it cannot be a baseline.
+  const queuedAhead = await api(t, "POST", "/builds", {
+    nonce: "q7",
+    shard: { index: 1, total: 1 },
+    git: {
+      commit: "q7",
+      commitMessage: "Queue entry for PR 7",
+      branch: "feature",
+      baselineBranch: "main",
+      prNumber: 7,
+      ancestors: ["c1"],
+    },
+    snapshots: await snapshotsOf([
+      { name: "Header", content: "header-v2" },
+      { name: "Footer", content: "footer-v1" },
+    ]),
+  });
+  expect(queuedAhead.status).toBe(200);
+
+  // The entry for PR 8 sits on top of it, so main's baseline is the nearest one
+  // and Header shows up as changed.
+  const images = [
+    { name: "Header", content: "header-v2" },
+    { name: "Footer", content: "footer-v2" },
+  ];
+  const queued = await runBuild(t, {
+    commit: "c3",
+    ancestors: ["q7", "c1"],
+    prNumber: 8,
+    images,
+    changed: ["Header", "Footer"],
+  });
+  expect(queued.build.counts).toMatchObject({ pending: 1, approved: 1 });
+  expect(await snapshot(4, "Header")).toMatchObject({
+    reviewState: "approved",
+    lastReview: {
+      source: "carry_over",
+      carriedFrom: { buildNumber: 2, login: "octocat" },
+    },
+  });
+  expect(await snapshot(4, "Footer")).toMatchObject({ reviewState: "pending" });
+
+  // A build without PR 7 in its history gets nothing.
+  const unrelated = await runBuild(t, {
+    commit: "c4",
+    ancestors: ["c1"],
+    prNumber: 9,
+    images,
+    changed: ["Header", "Footer"],
+  });
+  expect(unrelated.build.counts).toMatchObject({ pending: 2, approved: 0 });
+});
+
 it("auto-approves changed snapshots marked unstable", async () => {
   const { t } = await setup();
   await runBuild(t, {

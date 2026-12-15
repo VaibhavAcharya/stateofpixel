@@ -1,4 +1,14 @@
-import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { z } from "zod";
 import { buildReviewers } from "./accounts.ts";
 import { internal } from "./api.ts";
@@ -945,6 +955,10 @@ async function findCarriedApprovals(
   if (prNumber === null || imageIds.length === 0) {
     return found;
   }
+  const prNumbers = [
+    prNumber,
+    ...(await findAncestorPrNumbers(ctx, build, prNumber)),
+  ];
   const rows = await ctx.db
     .select()
     .from(approvedImages)
@@ -952,17 +966,47 @@ async function findCarriedApprovals(
       and(
         eq(approvedImages.projectId, build.projectId),
         eq(approvedImages.buildName, build.buildName),
-        eq(approvedImages.prNumber, prNumber),
+        inArray(approvedImages.prNumber, prNumbers),
         inArray(approvedImages.imageId, [...new Set(imageIds)]),
       ),
     )
     .orderBy(asc(approvedImages._creationTime), asc(approvedImages._id));
-  for (const row of rows) {
-    if (!found.has(row.imageId)) {
-      found.set(row.imageId, row);
+  // Approvals on the build's own pull request win over the ones inherited.
+  for (const own of [true, false]) {
+    for (const row of rows) {
+      if ((row.prNumber === prNumber) === own && !found.has(row.imageId)) {
+        found.set(row.imageId, row);
+      }
     }
   }
   return found;
+}
+
+// The pull requests that have a build at one of this build's ancestor commits.
+// In a merge queue those are the entries ahead of this one. Their commits are
+// in this build's history, so what was approved there is already reviewed.
+async function findAncestorPrNumbers(
+  ctx: QueryCtx,
+  build: Doc<"builds">,
+  prNumber: number,
+): Promise<number[]> {
+  const commits = build.ancestors.slice(0, MAX_ANCESTORS);
+  if (commits.length === 0) {
+    return [];
+  }
+  const rows = await ctx.db
+    .selectDistinct({ prNumber: builds.prNumber })
+    .from(builds)
+    .where(
+      and(
+        eq(builds.projectId, build.projectId),
+        eq(builds.buildName, build.buildName),
+        inArray(builds.commitSha, commits),
+        isNotNull(builds.prNumber),
+        ne(builds.prNumber, prNumber),
+      ),
+    );
+  return rows.flatMap((row) => (row.prNumber === null ? [] : [row.prNumber]));
 }
 
 async function recordReviews(
